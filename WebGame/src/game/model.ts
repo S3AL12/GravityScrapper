@@ -1,0 +1,14 @@
+export const ZONES = [
+  { name: 'Opal Hollow', type: 'Cyan', color: '#62f5e8', secondary: '#bd83ff', ground: '#25334d', price: 0, subtitle: 'A little space to unwind.', value: 8 },
+  { name: 'Amethyst Drift', type: 'Violet', color: '#c79aff', secondary: '#ff85cf', ground: '#39284e', price: 240, subtitle: 'Follow the violet glow.', value: 12 },
+  { name: 'Sunstone Basin', type: 'Amber', color: '#ffc477', secondary: '#ff819f', ground: '#443144', price: 550, subtitle: 'A warmer corner of the cosmos.', value: 18 },
+] as const;
+export type Upgrade = 'drill' | 'magnet' | 'boost';
+export interface Save { credits: number; inventory: number[]; upgrades: Record<Upgrade, number>; unlocked: number[]; zone: number; contracts: number[]; tutorial: boolean; sound: boolean; }
+export const freshSave = (): Save => ({ credits: 0, inventory: [0,0,0], upgrades: { drill: 1, magnet: 1, boost: 1 }, unlocked: [0], zone: 0, contracts: [0,0,0], tutorial: false, sound: false });
+export const upgradeCost = (level: number) => 60 * level * level;
+export function buyUpgrade(s: Save, key: Upgrade): boolean { const cost = upgradeCost(s.upgrades[key]); if (s.credits < cost || s.upgrades[key] >= 5) return false; s.credits -= cost; s.upgrades[key]++; return true; }
+export const contractGoal = (s: Save, zone: number) => 10 + (s.contracts[zone] ?? 0) * 5;
+export function claimContract(s: Save, zone: number): boolean { const goal = contractGoal(s,zone); if ((s.inventory[zone] ?? 0) < goal) return false; s.inventory[zone] = (s.inventory[zone] ?? 0) - goal; s.credits += 100 + (s.contracts[zone] ?? 0) * 50; s.contracts[zone] = (s.contracts[zone] ?? 0) + 1; return true; }
+export function unlockZone(s: Save, zone: number): boolean { const z = ZONES[zone]; if (!z || s.unlocked.includes(zone) || s.credits < z.price) return false; s.credits -= z.price; s.unlocked.push(zone); return true; }
+export function loadSave(raw: string | null): Save { const base = freshSave(); try { if (!raw) return base; const s = JSON.parse(raw) as Save; if (!Number.isFinite(s.credits) || s.credits < 0 || !Array.isArray(s.inventory) || !Array.isArray(s.unlocked) || !s.upgrades) return base; for (const key of ['drill','magnet','boost'] as const) if (!Number.isInteger(s.upgrades[key]) || s.upgrades[key] < 1 || s.upgrades[key] > 5) return base; return { ...base, ...s, zone: Math.max(0,Math.min(2,s.zone)), inventory: [0,1,2].map(i => Math.max(0,Number(s.inventory[i]) || 0)), contracts: [0,1,2].map(i => Math.max(0,Number(s.contracts?.[i]) || 0)), unlocked: [0, ...s.unlocked.filter(i => i === 1 || i === 2)] }; } catch { return base; } }
